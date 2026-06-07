@@ -1,0 +1,132 @@
+### ============================================
+### INVENTORY MANAGEMENT SYSTEM - API TEST SCRIPT
+### ============================================
+### Tests JWT Authentication, Token Refresh, and Stream API Statistics
+### Expected: Total Spent for testuser (user_id=1) = $1775.00
+### Purchased Items: Laptop, Mouse, Keyboard, Monitor, Headphones (5 items)
+###
+### NOTE: Data is pre-loaded from data.sql with sample orders and products
+### ============================================
+
+### ============================================
+### STEP 1: LOGIN WITH EXISTING USER
+### ============================================
+### Login credentials are pre-seeded in data.sql
+### testuser / password123
+POST http://localhost:8080/api/inventory/auth/login
+Content-Type: application/json
+
+{
+  "username": "testuser",
+  "password": "password123"
+}
+
+> {%
+    if (response.status === 200) {
+        const tokens = response.body;
+        client.global.set("accessToken", tokens.accessToken);
+        client.global.set("refreshToken", tokens.refreshToken);
+        console.log("✓ Login successful!");
+        console.log("Access Token (first 30 chars): " + tokens.accessToken.substring(0, 30) + "...");
+    } else {
+        console.log("✗ Login failed with status: " + response.status);
+    }
+%}
+
+### ============================================
+### STEP 2: GET ORDER SUMMARY (WITH STREAM API PROCESSING)
+### ============================================
+### This endpoint uses Stream API to:
+### - Filter only COMPLETED orders
+### - Calculate total spent using flatMap + mapToDouble + sum
+### - Extract unique product names using flatMap + map + distinct
+GET http://localhost:8080/api/inventory/orders/my-summary
+Authorization: Bearer {{accessToken}}
+
+### ============================================
+### STEP 3: REFRESH ACCESS TOKEN
+### ============================================
+### Use refresh token to get a new access token
+POST http://localhost:8080/api/inventory/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
+
+> {%
+    if (response.status === 200) {
+        client.global.set("newAccessToken", response.body);
+        console.log("✓ Token refresh successful!");
+    } else {
+        console.log("✗ Token refresh failed");
+    }
+%}
+
+### ============================================
+### STEP 4: GET ORDER SUMMARY WITH NEW TOKEN
+### ============================================
+### Verify the new access token works
+GET http://localhost:8080/api/inventory/orders/my-summary
+Authorization: Bearer {{newAccessToken}}
+
+### ============================================
+### STEP 5: LOGOUT (REVOKE ALL TOKENS)
+### ============================================
+### This marks all active tokens as revoked in the database
+POST http://localhost:8080/api/inventory/auth/logout
+Authorization: Bearer {{newAccessToken}}
+
+### ============================================
+### STEP 6: TRY TO USE REVOKED TOKEN (SHOULD FAIL)
+### ============================================
+### Expected: 401 or 403 Unauthorized
+### This should fail because the token has been revoked via logout
+GET http://localhost:8080/api/inventory/orders/my-summary
+Authorization: Bearer {{newAccessToken}}
+
+### ============================================
+### STEP 7: TRY TO REFRESH WITH REVOKED REFRESH TOKEN (SHOULD FAIL)
+### ============================================
+### Expected: Error response because refresh token is revoked
+POST http://localhost:8080/api/inventory/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
+
+### ============================================
+### STEP 8: REGISTER NEW USER (Optional)
+### ============================================
+### Creates a new user with provided credentials
+POST http://localhost:8080/api/inventory/auth/register
+Content-Type: application/json
+
+{
+  "username": "testuser2",
+  "password": "password456",
+  "email": "testuser2@example.com"
+}
+
+### ============================================
+### STEP 9: LOGIN WITH NEW USER
+### ============================================
+POST http://localhost:8080/api/inventory/auth/login
+Content-Type: application/json
+
+{
+  "username": "testuser2",
+  "password": "password456"
+}
+
+> {%
+    if (response.status === 200) {
+        client.global.set("newUserAccessToken", response.body.accessToken);
+        client.global.set("newUserRefreshToken", response.body.refreshToken);
+        console.log("✓ New user login successful!");
+    } else {
+        console.log("✗ New user login failed");
+    }
+%}
+

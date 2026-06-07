@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: Session20_Ex3
+  datasource:
+    url: jdbc:mysql://localhost:3306/inventory_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC
+    username: root
+    password: cocailon$10206
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+        format_sql: true
+  sql:
+    init:
+      mode: never
+
+server:
+  port: 8080
+
+jwt:
+  secret: mySuperSecretKeyForJWTTokenGenerationThatIsLongEnoughForHS256Algorithm
+  access-token-expiration: 600000  # 10 minutes in milliseconds
+  refresh-token-expiration: 259200000  # 3 days in milliseconds
